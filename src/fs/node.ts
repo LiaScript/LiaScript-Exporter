@@ -2,7 +2,7 @@
 
 import * as fs from 'fs-extra'
 import * as path from 'path'
-import * as temp from 'temp'
+import * as os from 'os'
 import { ExportFS, CopyOptions, ZipOptions } from './types'
 import { removeOnExit } from '../export/helper'
 
@@ -105,16 +105,10 @@ export class NodeFS implements ExportFS {
   }
 
   /** A fresh temp dir, removed when the process exits. */
-  tmpDir(): Promise<string> {
-    return new Promise((resolve, reject) => {
-      temp.mkdir(TEMP_DIR_PREFIX, (err: Error | null, tmpPath: string) => {
-        if (err) reject(err)
-        else {
-          removeOnExit(tmpPath)
-          resolve(tmpPath)
-        }
-      })
-    })
+  async tmpDir(): Promise<string> {
+    const tmpPath = await fs.mkdtemp(path.join(os.tmpdir(), TEMP_DIR_PREFIX))
+    removeOnExit(tmpPath)
+    return tmpPath
   }
 
   zip(dir: string, options: ZipOptions = {}): Promise<Uint8Array> {

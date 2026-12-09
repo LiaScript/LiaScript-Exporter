@@ -50,14 +50,7 @@ const BEAUTIFY_OPTIONS = {
  * @returns Promise that resolves to the path of the created temporary directory
  */
 export function tmpDir(): Promise<string> {
-  const temp = require('temp')
-
-  return new Promise((resolve, reject) => {
-    temp.mkdir(TEMP_DIR_PREFIX, function (err: Error | null, tmpPath: string) {
-      if (err) reject(err)
-      else resolve(tmpPath)
-    })
-  })
+  return nodeFS().mkdtemp(nodePath().join(require('os').tmpdir(), TEMP_DIR_PREFIX))
 }
 
 const removedOnExit = new Set<string>()
