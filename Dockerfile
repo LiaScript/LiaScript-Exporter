@@ -67,7 +67,7 @@ WORKDIR /app
 
 # Install production dependencies
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev --allow-git=all
+RUN npm ci --omit=dev --allow-git=all && npm cache clean --force
 
 # Copy the dist folder
 COPY dist/ ./dist/
@@ -85,7 +85,10 @@ RUN mkdir -p dist/capacitor-cache && \
     cd android && \
     ./gradlew assembleDebug && \
     cd .. && \
-    rm -rf www android capacitor.config.json
+    rm -rf www android capacitor.config.json && \
+    # exports reuse node_modules here, not the npm cache; docs/src of the -all Gradle distribution are for IDEs only
+    npm cache clean --force && \
+    rm -rf /root/.gradle/wrapper/dists/*/*/gradle-*/docs /root/.gradle/wrapper/dists/*/*/gradle-*/src
 
 # Install Puppeteer's Chrome explicitly
 RUN npx puppeteer browsers install chrome

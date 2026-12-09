@@ -1,0 +1,8 @@
+# The Dockerfile only copies these; everything else (node_modules, LiaScript,
+# docker/lms caches) would just bloat the build context.
+*
+!package.json
+!package-lock.json
+!dist/
+# GitHub Pages build of the browser app, not used by the server or CLI
+dist/webapp/
