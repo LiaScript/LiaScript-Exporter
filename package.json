@@ -92,15 +92,15 @@
   "author": "André Dietrich <Andre.Dietrich@informatik.tu-freiberg.de>",
   "license": "ISC",
   "dependencies": {
-    "@fastify/cors": "^9.0.1",
-    "@fastify/multipart": "^8.1.0",
-    "@fastify/static": "^7.0.1",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
     "@lesjoursfr/html-to-epub": "^6.0.1",
     "@liascript/simple-scorm-packager": "^0.3.2",
     "@turbodocx/html-to-docx": "^1.20.1",
     "archiver": "^7.0.1",
     "electron-updater": "^6.8.9",
-    "fastify": "^4.26.0",
+    "fastify": "^5.12.9",
     "fflate": "^0.8.3",
     "fs-extra": "^11.3.3",
     "html2canvas": "^1.4.1",
@@ -114,7 +114,7 @@
     "pdf-lib": "^1.17.1",
     "pino-pretty": "^13.0.0",
     "png2icons": "^2.0.1",
-    "puppeteer": "^24.34.0",
+    "puppeteer": "^26.2.0",
     "resedit": "^2.0.3",
     "simply-beautiful": "0.2.16",
     "ts-node": "^10.9.2",
@@ -129,15 +129,15 @@
     "@parcel/transformer-yaml": "^2.16.3",
     "@playwright/test": "^1.63.0",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^20.19.27",
+    "@types/node": "^24.19.5",
     "@types/unzipper": "^0.10.11",
     "@xmldom/xmldom": "^0.9.12",
     "assert": "^2.1.0",
     "browserify-zlib": "^0.2.0",
     "constants-browserify": "^1.0.0",
     "crypto-browserify": "^3.12.1",
-    "electron": "^30.5.1",
-    "electron-builder": "^24.9.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "elm": "^0.19.1-6",
     "https-browserify": "^1.0.0",
     "os-browserify": "^0.3.0",
@@ -149,7 +149,7 @@
     "tsx": "^4.23.15",
     "url": "^0.11.4",
     "util": "^0.12.5",
-    "vitest": "^3.2.7",
+    "vitest": "^5.1.2",
     "vm-browserify": "^1.1.2"
   },
   "puppeteer": {
@@ -158,7 +158,7 @@
     }
   },
   "engines": {
-    "node": ">= 12"
+    "node": ">=22.12"
   },
   "targets": {
     "main": {
@@ -175,16 +175,28 @@
   },
   "allowScripts": {
     "spawn-sync@1.0.15": true,
-    "puppeteer@24.34.0": true,
-    "msgpackr-extract@3.0.3": true,
     "elm@0.19.1-6": true,
-    "@parcel/watcher@2.5.1": true,
     "@swc/core@1.15.7": true,
     "@turbodocx/html-to-docx@1.20.1": true,
     "lmdb@2.8.5": true,
-    "itwcw-package-analytics@1.0.6": true,
-    "ejs@2.7.4": true,
-    "electron@30.5.1": true,
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "@parcel/watcher@2.6.0": true,
+    "electron-winstaller@5.4.0": true,
+    "msgpackr-extract@3.0.7": true,
+    "puppeteer@26.2.0": true
+  },
+  "overrides": {
+    "archiver-utils": {
+      "glob": "^15.0.0"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    },
+    "node-elm-compiler": {
+      "cross-spawn": "^7.0.6"
+    },
+    "app-builder-lib": {
+      "tar": "^8.1.8"
+    }
   }
 }
