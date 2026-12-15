@@ -1,6 +1,6 @@
 import fs, { createReadStream } from 'fs'
-import { readdir, stat, rm } from 'fs/promises'
-import { join, extname } from 'path'
+import { readdir, stat, rm, realpath, unlink } from 'fs/promises'
+import { join, extname, sep } from 'path'
 import unzipper from 'unzipper'
 import git from 'isomorphic-git'
 import http from 'isomorphic-git/http/node'
@@ -14,12 +14,41 @@ export async function extractZip(
   zipPath: string,
   extractPath: string,
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     createReadStream(zipPath)
       .pipe(unzipper.Extract({ path: extractPath }))
       .on('close', resolve)
       .on('error', reject)
   })
+  await removeSymlinks(extractPath)
+}
+
+/**
+ * The real path of `path` when it exists and stays inside `root`, else null.
+ * Resolves `..` and symlinks, so neither can reach a file outside the upload
+ * or clone.
+ */
+export async function resolveInside(
+  root: string,
+  path: string,
+): Promise<string | null> {
+  try {
+    const [realRoot, real] = await Promise.all([realpath(root), realpath(path)])
+    return real === realRoot || real.startsWith(realRoot + sep) ? real : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Deletes every symlink below `dir`. Uploads and clones come from strangers,
+ * and a link would let them export any file of the server.
+ */
+export async function removeSymlinks(dir: string): Promise<void> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true })
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) await unlink(join(entry.parentPath, entry.name))
+  }
 }
 
 /**
@@ -128,13 +157,12 @@ export async function cloneGitRepo(
       depth: 1,
     })
 
-    // If subdirectory specified, return the full path to it
-    const finalPath = subdir ? join(cloneDir, subdir) : cloneDir
+    await removeSymlinks(cloneDir)
 
-    // Verify the path exists
-    try {
-      await stat(finalPath)
-    } catch (error) {
+    if (!subdir) return cloneDir
+
+    const finalPath = await resolveInside(cloneDir, join(cloneDir, subdir))
+    if (!finalPath) {
       throw new Error(`Subdirectory '${subdir}' not found in cloned repository`)
     }
 

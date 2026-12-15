@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify'
 import { jobQueue } from '../server'
-import { writeFile, mkdir, readFile, access } from 'fs/promises'
+import { writeFile, mkdir, readFile } from 'fs/promises'
 import { join, basename, dirname } from 'path'
 import { realpathSync } from 'fs'
 import { randomUUID } from 'crypto'
@@ -12,6 +12,7 @@ import {
   isZipFile,
   cloneGitRepo,
   removeDirectory,
+  resolveInside,
 } from '../utils/zipExtractor'
 import { parseGitUrl } from '../../gitUrl'
 
@@ -59,11 +60,8 @@ export const exportRouter: FastifyPluginAsync = async (fastify) => {
       // Find main markdown file
       let mainMarkdown: string | null = null
       if (source.gitFile) {
-        const specificFile = join(repoPath, source.gitFile)
-        try {
-          await access(specificFile)
-          mainMarkdown = specificFile
-        } catch {
+        mainMarkdown = await resolveInside(cloneDir, join(repoPath, source.gitFile))
+        if (!mainMarkdown) {
           return `Specified file not found in repository: ${source.gitFile}`
         }
       } else {

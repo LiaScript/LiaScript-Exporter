@@ -131,6 +131,9 @@ fi\n\
 exec node /app/dist/index.js "$@"' > /entrypoint.sh && \
     chmod +x /entrypoint.sh
 
+# The server listens on localhost only unless told otherwise; in a container
+# that would be unreachable through -p
+ENV LIAEX_HOST=0.0.0.0
 EXPOSE 4000
 
 ENTRYPOINT ["/entrypoint.sh"]

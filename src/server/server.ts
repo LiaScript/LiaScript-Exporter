@@ -50,18 +50,16 @@ export async function startServer(
     logger: loggerConfig,
   })
 
-  // Allow cross-origin API access so a browser app on another origin (e.g. the
-  // LiaScript LiveEditor) can talk to this server directly. The iframe-embed
-  // flow is same-origin and does not need this, but a direct/remote API client
-  // does. Loaded defensively so the server still starts if the optional
-  // dependency is missing.
-  try {
+  // Cross-origin API access only for the origins in LIAEX_CORS_ORIGIN (comma
+  // separated, or `*`). The iframe-embed flow is same-origin and needs none;
+  // open to every origin, any web page the user visits could export their
+  // files through a local server.
+  const corsOrigin = process.env.LIAEX_CORS_ORIGIN?.trim()
+  if (corsOrigin) {
     const fastifyCors = (await import('@fastify/cors')).default
-    await fastify.register(fastifyCors, { origin: true })
-  } catch (err) {
-    fastify.log.warn(
-      '@fastify/cors not available - cross-origin API requests will be blocked',
-    )
+    await fastify.register(fastifyCors, {
+      origin: corsOrigin === '*' ? true : corsOrigin.split(',').map((o) => o.trim()),
+    })
   }
 
   // Allow this UI to be embedded in an <iframe> by the LiveEditor (or any other
@@ -131,7 +129,10 @@ export async function startServer(
   process.on('SIGINT', shutdown)
 
   try {
-    await fastify.listen({ port, host: '0.0.0.0' })
+    // Only this machine by default: the API has no login. LIAEX_HOST=0.0.0.0 (as in
+    // the Docker image) opens it to the network.
+    const host = process.env.LIAEX_HOST || 'localhost'
+    await fastify.listen({ port, host })
     jobQueue.startSweeping()
 
     // Get the actual port (important when port is 0 for auto-assignment)
@@ -143,7 +144,7 @@ export async function startServer(
       return fastify
     }
 
-    const localIP = getLocalIP()
+    const localIP = host === 'localhost' ? 'localhost' : getLocalIP()
 
     console.log(`
 ╔═══════════════════════════════════════════════════════╗

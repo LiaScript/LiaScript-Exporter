@@ -362,6 +362,34 @@ test.describe('sources and options', () => {
     expect(check.problems).toEqual([])
   })
 
+  test('an unknown format fails instead of passing every option to the CLI', async ({ request }) => {
+    const readme = { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Test\n') }
+    const { body } = await submit(request, { format: 'project', 'option_path': '/' }, readme)
+    const job = await waitForJob(request, body.jobId, QUICK_TIMEOUT)
+
+    expect(job.status).toBe('failed')
+    expect(job.error).toMatch(/Unknown export format/)
+  })
+
+  test('a course cannot import a file from outside its upload', async ({ request }) => {
+    const course = '<!--\nimport: ../../../../../../../../etc/hostname\n-->\n\n# Test\n'
+    const readme = { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from(course) }
+    const { body } = await submit(request, { format: 'json' }, readme)
+    const job = await waitForJob(request, body.jobId, QUICK_TIMEOUT)
+
+    expect(job.status).toBe('failed')
+    expect(job.error).toMatch(/outside of the uploaded course/)
+  })
+
+  test('a path option from a request is dropped', async ({ request }) => {
+    const readme = { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Test\n') }
+    const { body } = await submit(request, { format: 'rdf', 'option_rdf-template': '/etc/hostname' }, readme)
+    const job = await waitForJob(request, body.jobId, QUICK_TIMEOUT)
+
+    expect(job.status, job.error).toBe('completed')
+    expect(main.log).not.toContain('--rdf-template /etc/hostname')
+  })
+
   test('the moodle4 preset exports SCORM 1.2 with its options', async ({ request }, testInfo) => {
     test.setTimeout(QUICK_TIMEOUT + 30_000)
 

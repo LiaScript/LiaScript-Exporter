@@ -93,6 +93,12 @@ This starts the LiaScript Export Server on port 3000 (default). You can specify 
 $ liaex serve --port 8080
 ```
 
+The server only accepts connections from your own machine. To reach it from
+other devices, set `LIAEX_HOST=0.0.0.0` (the Docker image does). The API has
+no login, so only do that in a network you trust. Browser apps on another
+origin may call the API only when it is listed in `LIAEX_CORS_ORIGIN`
+(comma separated, or `*`).
+
 The web interface allows you to:
 
 - **Upload files** or specify a **Git repository** as your project source

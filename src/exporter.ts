@@ -87,6 +87,23 @@ function nodePath() {
 }
 
 /**
+ * The export server sets LIAEX_INPUT_ROOT to the job's upload or clone: a
+ * course from a stranger must not import a file of the server. The CLI on its
+ * own may import from anywhere, as before.
+ */
+function assertInsideInputRoot(file: string): void {
+  const root = typeof process !== 'undefined' && process.env?.LIAEX_INPUT_ROOT
+  if (!root) return
+
+  const fs = nodeFS()
+  const realRoot = fs.realpathSync(root)
+  const real = fs.realpathSync(file)
+  if (real !== realRoot && !real.startsWith(realRoot + nodePath().sep)) {
+    throw new Error('outside of the uploaded course')
+  }
+}
+
+/**
  * Main exporter class that orchestrates the export process
  */
 export class Exporter {
@@ -163,6 +180,7 @@ export class Exporter {
             : nodePath().resolve(nodePath().dirname(argument.input), param)
           console.warn('loading:', template)
           try {
+            assertInsideInputRoot(template)
             const data = await this.readInput(argument, template)
             app.ports.input.send([HelperCommand.TEMPLATE, param, data])
           } catch (err) {

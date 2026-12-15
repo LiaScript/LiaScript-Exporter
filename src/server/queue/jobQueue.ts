@@ -6,7 +6,24 @@ import * as fs from 'fs-extra'
 import { tmpdir } from 'os'
 import * as YAML from 'yaml'
 import { removeDirectory } from '../utils/zipExtractor'
-import { resolveFormat, toOptions, toCliArguments } from '../../export/options'
+import { isKnownFormat, resolveFormat, toOptions, toCliArguments } from '../../export/options'
+
+/**
+ * Options that name a file on this machine. A job runs in its output folder,
+ * so a path could never point at the upload, only at the server's own files:
+ * from a request only a URL is taken.
+ */
+const PATH_OPTIONS = new Set([
+  'android-icon',
+  'android-keystore',
+  'android-sdk',
+  'desktop-icon',
+  'docx-stylesheet',
+  'epub-cover',
+  'epub-stylesheet',
+  'pdf-stylesheet',
+  'rdf-template',
+])
 
 export interface ExportJob {
   id: string
@@ -305,6 +322,12 @@ export class JobQueue extends EventEmitter {
           format = resolveFormat(job.target.format || 'web', job.options)
         }
 
+        // An unknown format has no option prefixes and would pass every
+        // option, --input and --output included, on to the CLI
+        if (!isKnownFormat(format)) {
+          throw new Error(`Unknown export format: ${format}`)
+        }
+
         // Create output directory
         const outputDir = path.join(EXPORTS_DIR, job.id)
         await fs.ensureDir(outputDir)
@@ -323,7 +346,13 @@ export class JobQueue extends EventEmitter {
 
         // Option names and per-format filtering live in ../../export/options
         // so the browser applies exactly the same rules — see that module.
-        args.push(...toCliArguments(toOptions(format, presetOptions, job.options || {})))
+        const options = toOptions(format, presetOptions, job.options || {})
+        for (const key of PATH_OPTIONS) {
+          if (key in options && !/^https?:\/\//i.test(String(options[key]))) {
+            delete options[key]
+          }
+        }
+        args.push(...toCliArguments(options))
 
         // Run export in separate process using the CLI
         let cliPath: string
@@ -378,6 +407,8 @@ export class JobQueue extends EventEmitter {
             ...process.env,
             // Enable ELECTRON_RUN_AS_NODE so Electron runs the script as Node.js
             ELECTRON_RUN_AS_NODE: '1',
+            // Local imports of the course must stay inside its upload or clone
+            LIAEX_INPUT_ROOT: (job.source as any).cloneDir || (job.source as any).uploadDir || '',
           }
         })
 

@@ -99,6 +99,11 @@ const NAME_MAPPERS: Record<string, (key: string) => string> = {
   scorm2004: (key) => SCORM_NAMES[key] ?? kebab(key),
 }
 
+/** True for the formats the UI and the server export to. */
+export function isKnownFormat(format: string): boolean {
+  return Object.prototype.hasOwnProperty.call(FORMAT_PREFIXES, format.toLowerCase())
+}
+
 /** True when `key` is an option this format should receive. */
 function acceptedBy(format: string, key: string): boolean {
   const prefixes = FORMAT_PREFIXES[format.toLowerCase()] ?? []
