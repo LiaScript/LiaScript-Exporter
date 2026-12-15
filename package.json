@@ -95,7 +95,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
-    "@lesjoursfr/html-to-epub": "^6.0.1",
+    "@lesjoursfr/html-to-epub": "~6.1.0",
     "@liascript/simple-scorm-packager": "^0.3.2",
     "@turbodocx/html-to-docx": "^1.20.1",
     "archiver": "^7.0.1",
@@ -135,7 +135,6 @@
     "assert": "^2.1.0",
     "browserify-zlib": "^0.2.0",
     "constants-browserify": "^1.0.0",
-    "crypto-browserify": "^3.12.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "elm": "^0.19.1-6",
@@ -196,7 +195,13 @@
       "cross-spawn": "^7.0.6"
     },
     "app-builder-lib": {
-      "tar": "^8.1.8"
+      "tar": "^8.1.8",
+      "minimatch": "^11.0.8"
+    },
+    "@electron/asar": "^4.3.4",
+    "@electron/universal": "^3.0.6",
+    "temp": {
+      "rimraf": "^6.1.5"
     }
   }
 }
