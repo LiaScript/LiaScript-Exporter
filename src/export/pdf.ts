@@ -3,6 +3,7 @@ import { addForm, markFields } from './pdf-form'
 import * as COLOR from '../colorize'
 import type { ExportFS } from '../fs/types'
 import puppeteer, { Browser, Page } from 'puppeteer'
+import { guardPage } from './sandbox'
 
 // Node's `path.resolve`, kept deliberately instead of `../fs/path`: both uses
 // below turn a CLI-relative path into an absolute `file://` URL for Puppeteer,
@@ -260,6 +261,7 @@ export async function exporter(argument: PdfExportArguments, json?: any) {
       )
     }
     page = await browser.newPage()
+    await guardPage(page, dirname)
 
     console.log(
       'Loading course content... This may take a while for large courses.',

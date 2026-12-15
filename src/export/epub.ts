@@ -5,6 +5,7 @@ import { runtimeScript } from './epub-form-runtime'
 import * as COLOR from '../colorize'
 import * as path from 'path'
 import puppeteer, { Browser, Page } from 'puppeteer'
+import { dropForeignFiles, guardPage, isForeignFile } from './sandbox'
 import * as fs from 'fs'
 import { tmpdir } from 'os'
 import { createRequire } from 'module'
@@ -291,6 +292,7 @@ export async function exporter(argument: EpubExportArguments, json: any) {
     }
 
     page = await browser.newPage()
+    await guardPage(page, dirname)
     console.log(
       'Loading course content... This may take a while for large courses.',
     )
@@ -1033,7 +1035,7 @@ async function toEPUB(
         '&lt;$1&gt;',
       )
 
-      chapter.data = repairLocalSvgs(chapter.data, svgDir)
+      chapter.data = repairLocalSvgs(dropForeignFiles(chapter.data, dirname), svgDir)
 
       // --epub-form: the runtime goes with every chapter that has a quiz
       if (argument['epub-form'] && /\bliaex-(f|quiz)\b/.test(chapter.data)) {
@@ -1157,7 +1159,9 @@ async function toEPUB(
       epubOptions.publisher = argument['epub-publisher']
     if (argument['epub-cover']) {
       const cover = await localCover(argument['epub-cover'], epubOptions.tempDir)
-      if (cover) epubOptions.cover = cover
+      // a local cover is read from disk by the library, so it must be the course's
+      const foreign = cover === argument['epub-cover'] && isForeignFile(cover, dirname)
+      if (cover && !foreign) epubOptions.cover = cover
     }
     if (argument['epub-description'])
       epubOptions.description = argument['epub-description']

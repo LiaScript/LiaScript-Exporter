@@ -381,6 +381,23 @@ test.describe('sources and options', () => {
     expect(job.error).toMatch(/outside of the uploaded course/)
   })
 
+  test('Chrome reads no server file and no internal address for a course', async ({ request }) => {
+    const course = [
+      '# Test',
+      '',
+      '<img src="file:///etc/hostname">',
+      '<img src="http://169.254.169.254/latest/meta-data/">',
+      '',
+    ].join('\n')
+    const readme = { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from(course) }
+    const { body } = await submit(request, { format: 'pdf' }, readme)
+    const job = await waitForJob(request, body.jobId, CHROME_TIMEOUT)
+
+    expect(job.status, job.error).toBe('completed')
+    expect(main.log).toContain('blocked: file:///etc/hostname')
+    expect(main.log).toContain('blocked: http://169.254.169.254/latest/meta-data/')
+  })
+
   test('a path option from a request is dropped', async ({ request }) => {
     const readme = { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Test\n') }
     const { body } = await submit(request, { format: 'rdf', 'option_rdf-template': '/etc/hostname' }, readme)

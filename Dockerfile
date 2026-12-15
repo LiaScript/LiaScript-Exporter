@@ -62,6 +62,12 @@ RUN apt-get update && apt-get install -y \
     xdg-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# The server runs as this user (see the entrypoint); Chrome and the Gradle
+# cache live outside /root so that it can use them
+RUN useradd --create-home --uid 10001 liaex
+ENV PUPPETEER_CACHE_DIR=/opt/puppeteer
+ENV GRADLE_USER_HOME=/opt/gradle
+
 # Set working directory
 WORKDIR /app
 
@@ -88,13 +94,14 @@ RUN mkdir -p dist/capacitor-cache && \
     rm -rf www android capacitor.config.json && \
     # exports reuse node_modules here, not the npm cache; docs/src of the -all Gradle distribution are for IDEs only
     npm cache clean --force && \
-    rm -rf /root/.gradle/wrapper/dists/*/*/gradle-*/docs /root/.gradle/wrapper/dists/*/*/gradle-*/src
+    rm -rf $GRADLE_USER_HOME/wrapper/dists/*/*/gradle-*/docs $GRADLE_USER_HOME/wrapper/dists/*/*/gradle-*/src && \
+    chown -R liaex:liaex $GRADLE_USER_HOME
 
 # Install Puppeteer's Chrome explicitly
 RUN npx puppeteer browsers install chrome
 
 # Find and set the Chrome executable path
-RUN CHROME_PATH=$(find /root/.cache/puppeteer -name chrome -type f | head -n 1) && \
+RUN CHROME_PATH=$(find $PUPPETEER_CACHE_DIR -name chrome -type f | head -n 1) && \
     echo "export PUPPETEER_EXECUTABLE_PATH=$CHROME_PATH" >> /etc/profile.d/puppeteer.sh && \
     echo "Chrome installed at: $CHROME_PATH" && \
     chmod +x /etc/profile.d/puppeteer.sh
@@ -107,7 +114,7 @@ RUN echo '#!/bin/bash\n\
 set -e\n\
 \n\
 # Set Puppeteer executable path\n\
-export PUPPETEER_EXECUTABLE_PATH=$(find /root/.cache/puppeteer -name chrome -type f | head -n 1)\n\
+export PUPPETEER_EXECUTABLE_PATH=$(find $PUPPETEER_CACHE_DIR -name chrome -type f | head -n 1)\n\
 \n\
 # Check for keystore configuration when building release\n\
 if [[ "$*" == *"--android-bundle"* ]] || [[ "$*" == *"--android-release"* ]]; then\n\
@@ -125,6 +132,12 @@ fi\n\
 # Default to serve if no arguments provided\n\
 if [ $# -eq 0 ]; then\n\
   set -- serve --port "${PORT:-4000}" --no-browser\n\
+fi\n\
+\n\
+# The server exports courses from strangers: not as root\n\
+if [ "$1" = "serve" ] || [ "$MODE" = "serve" ]; then\n\
+  export HOME=/home/liaex\n\
+  exec setpriv --reuid=liaex --regid=liaex --init-groups node /app/dist/index.js "$@"\n\
 fi\n\
 \n\
 # Execute the main application\n\

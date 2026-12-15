@@ -5,6 +5,7 @@ import puppeteer, { Browser, Page } from 'puppeteer'
 import * as fs from 'fs'
 import { fileURLToPath } from 'url'
 import HTMLtoDOCX from '@turbodocx/html-to-docx'
+import { dropForeignFiles, guardPage } from './sandbox'
 
 // Default DOCX generation settings
 const DEFAULT_TIMEOUT_MS = 15000
@@ -117,6 +118,7 @@ export async function exporter(argument: DocxExportArguments, json?: any) {
 
     browser = await puppeteer.launch(launchOptions)
     page = await browser.newPage()
+    await guardPage(page, dirname)
     await page.setViewport({ width: 1200, height: 800 })
     
     console.log('Loading course content... This may take a while for large courses.')
@@ -793,7 +795,7 @@ ${helper.themeColor(inlineLocalImages(processedHTML), highlight)}
     const footerHTML = argument['docx-footer-html'] || null
 
     console.log('Generating DOCX document...')
-    const docxBuffer = await HTMLtoDOCX(fullHTML, headerHTML, docOptions, footerHTML)
+    const docxBuffer = await HTMLtoDOCX(dropForeignFiles(fullHTML, dirname), headerHTML, docOptions, footerHTML)
 
     const outputPath = argument.output.endsWith('.docx')
       ? argument.output
