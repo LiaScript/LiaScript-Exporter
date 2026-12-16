@@ -645,7 +645,6 @@ export function inlineSvgs(doc: Document): Map<number, string> {
   const images = new Map<number, string>()
 
   const accept = (el: Element): boolean => {
-    if (!el.hasAttribute('viewBox')) return false
     if (el.closest('.lia-figure, .lia-code, lia-chart, lia-abcjs, lia-embed')) {
       return false
     }
@@ -656,10 +655,37 @@ export function inlineSvgs(doc: Document): Map<number, string> {
   }
 
   tag(doc, 'svg', 'data-inline-svg-index', accept).forEach((svg, index) => {
-    images.set(index, serializeSvg(svg as unknown as SVGElement))
+    images.set(
+      index,
+      serializeSvg(svg.hasAttribute('viewBox') ? (svg as unknown as SVGElement) : sized(svg as SVGSVGElement)),
+    )
   })
 
   return images
+}
+
+const DRAWN = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'opacity', 'font-size', 'font-family', 'color']
+
+/**
+ * An SVG a script drew into the page (Chartist) is sized in percent and
+ * styled by the page's CSS; as an image of its own it keeps neither, and
+ * the DOCX converter cannot size it at all. The copy gets both.
+ */
+function sized(svg: SVGSVGElement): SVGSVGElement {
+  const { width, height } = svg.getBoundingClientRect()
+  const view = svg.ownerDocument.defaultView!
+  const copy = svg.cloneNode(true) as SVGSVGElement
+  const live = [svg, ...Array.from(svg.querySelectorAll('*'))]
+
+  ;[copy, ...Array.from(copy.querySelectorAll('*'))].forEach((el, i) => {
+    const style = view.getComputedStyle(live[i])
+    el.setAttribute('style', DRAWN.map((name) => `${name}:${style.getPropertyValue(name)}`).join(';'))
+  })
+  copy.setAttribute('width', String(Math.round(width)))
+  copy.setAttribute('height', String(Math.round(height)))
+  copy.setAttribute('viewBox', `0 0 ${width} ${height}`)
+
+  return copy
 }
 
 /**

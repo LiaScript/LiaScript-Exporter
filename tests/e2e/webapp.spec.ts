@@ -86,14 +86,12 @@ const NETWORK_CASES: Case[] = [
     format: 'docx',
     tile: 'docx',
     timeout: RENDER_TIMEOUT,
-    bug: 'the Chartist chart is lost: html-to-docx rejects its SVG ("Invalid SVG") and leaves it as orphaned media',
   },
   {
     name: 'epub',
     format: 'epub',
     tile: 'epub',
     timeout: RENDER_TIMEOUT,
-    deepBug: 'epubcheck: the CORS-blocked image stays remote, the embed figure is wrapped in an <a>, the Chartist chart sits in a <p>, the OPF declares an svg property',
   },
   {
     name: 'pdf',

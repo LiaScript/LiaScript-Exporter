@@ -291,18 +291,6 @@ async function toDOCX(
         })
     })
 
-    console.log('Screenshotting inline SVGs (foreignObject, interactive)...')
-    const inlineSvgImages = await screenshotTaggedElements(
-      page, 'svg', 'data-inline-svg-index', 'inline SVG',
-      `if (!el.hasAttribute('viewBox')) return false;
-       const skip = el.closest('.lia-figure, .lia-code, lia-chart, lia-abcjs, lia-embed');
-       if (skip) return false;
-       const rect = el.getBoundingClientRect();
-       if (rect.width < 50 || rect.height < 50) return false;
-       return true;`,
-    )
-    console.log(`Captured ${inlineSvgImages.size} inline SVG(s)`)
-
     console.log('Screenshotting video/iframe figures...')
     const videoIframeImages = await screenshotTaggedElements(
       page, 'figure.lia-figure', 'data-video-index', 'video/iframe figure',
@@ -312,6 +300,19 @@ async function toDOCX(
        return type === 'iframe' || type === 'movie';`,
     )
     console.log(`Captured ${videoIframeImages.size} video/iframe thumbnail(s)`)
+
+    // Last: every screenshot can redraw a chart, see screenshotTaggedElements
+    console.log('Screenshotting inline SVGs (foreignObject, interactive)...')
+    const inlineSvgImages = await screenshotTaggedElements(
+      page, 'svg', 'data-inline-svg-index', 'inline SVG',
+      // also without a viewBox: html-to-docx cannot size a 100% wide one (Chartist)
+      `const skip = el.closest('.lia-figure, .lia-code, lia-chart, lia-abcjs, lia-embed');
+       if (skip) return false;
+       const rect = el.getBoundingClientRect();
+       if (rect.width < 50 || rect.height < 50) return false;
+       return true;`,
+    )
+    console.log(`Captured ${inlineSvgImages.size} inline SVG(s)`)
 
     const toEntries = (map: Map<number, string>) =>
       Array.from(map.entries()) as [number, string][]
@@ -741,7 +742,14 @@ async function toDOCX(
           try {
             const response = await fetch(src)
             if (!response.ok) { failed++; return }
-            const blob = await response.blob()
+            let blob = await response.blob()
+            // Word knows no webp or avif (Wikimedia sends webp to Chrome): store a png
+            if (!/^image\/(png|jpeg|gif|bmp|svg\+xml)$/.test(blob.type)) {
+              const bitmap = await createImageBitmap(blob)
+              const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+              canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+              blob = await canvas.convertToBlob({ type: 'image/png' })
+            }
             const dataUri = await new Promise<string>((resolve) => {
               const reader = new FileReader()
               reader.onload = () => resolve(reader.result as string)
@@ -995,7 +1003,7 @@ async function screenshotTaggedElements(
   label: string,
   tagFilter?: string,
 ): Promise<Map<number, string>> {
-  const count = await page.evaluate(
+  const tag = () => page.evaluate(
     (sel: string, attr: string, filterBody: string | null) => {
       let idx = 0
       const filterFn = filterBody
@@ -1011,6 +1019,7 @@ async function screenshotTaggedElements(
     },
     selector, dataAttr, tagFilter ?? null,
   )
+  const count = await tag()
 
   const images = new Map<number, string>()
   for (let i = 0; i < count; i++) {
@@ -1058,6 +1067,13 @@ async function screenshotTaggedElements(
       console.error(`Failed to screenshot ${label} ${i}:`, e)
     }
   }
+
+  // A screenshot resizes the page for a moment, and a chart that redraws on
+  // resize (Chartist) replaces its tagged svg: tag the new one the same way.
+  // The resize event comes with the next frame, the redraw with it.
+  // shortcut: assumes the redraw keeps the order of the matches, upgrade to tagging a stable parent if one shows up that does not
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await tag()
 
   return images
 }

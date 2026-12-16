@@ -1200,6 +1200,12 @@ async function toEPUB(
         // The same for inline SVG (the ChemLab template draws its controls in
         // it): without its namespace it is an unknown element in XHTML.
         content.data = content.data.replace(/<svg\b(?![^>]*\sxmlns=)/g, '<svg xmlns="http://www.w3.org/2000/svg"')
+        // HTML inside a foreignObject (Chartist labels) is in the SVG namespace without it
+        // shortcut: a foreignObject nested in another one breaks the lazy match, upgrade to a DOM pass then
+        content.data = content.data.replace(
+          /(<foreignObject\b[^>]*>)([\s\S]*?)(<\/foreignObject>)/g,
+          '$1<div xmlns="http://www.w3.org/1999/xhtml">$2</div>$3',
+        )
 
         content.data = content.data.replace(/<math\b[\s\S]*?<\/math>/g, (math: string) =>
           math

@@ -322,7 +322,8 @@ function markQuizzes(doc: Document, meta: any): void {
  * markup anyway.
  */
 function unwrapFigures(body: HTMLElement): void {
-  body.querySelectorAll('p figure').forEach((figure) => {
+  // a script's output too: Chartist draws into a div the course wrote in a paragraph
+  body.querySelectorAll('p figure, p > div').forEach((figure) => {
     const paragraph = figure.closest('p')
 
     if (!paragraph?.parentNode) return
@@ -370,6 +371,18 @@ function strand(body: HTMLElement): void {
         el.removeAttribute(attribute.name)
       }
     })
+  })
+
+  // A link to a new tab names the page's hint (#lia-new-tab), which no chapter
+  // has; a reference must stay inside its chapter
+  body.querySelectorAll('[aria-describedby]').forEach((el) => {
+    const chapter = el.closest('main') ?? body
+    const ids = el.getAttribute('aria-describedby')!.split(/\s+/).filter((id) => {
+      const target = el.ownerDocument.getElementById(id)
+      return target && chapter.contains(target)
+    })
+    if (ids.length) el.setAttribute('aria-describedby', ids.join(' '))
+    else el.removeAttribute('aria-describedby')
   })
 
   // A label takes inline content only, and LiaScript puts block content in
@@ -443,7 +456,8 @@ function replaceMedia(body: HTMLElement): void {
     const holder = figure.querySelector('.lia-figure__media')
     const type = holder?.getAttribute('data-media-type')
 
-    if (type !== 'iframe' && type !== 'movie') return
+    // an embedded page (??[]()) here has neither, only its print link
+    if (type !== 'iframe' && type !== 'movie' && !figure.querySelector('a.lia-print-only')) return
 
     const url =
       figure.querySelector('a.lia-print-only')?.getAttribute('href') ||
@@ -476,7 +490,7 @@ function replaceMedia(body: HTMLElement): void {
 
     // A YouTube thumbnail already carries the title, so the link only has to
     // point somewhere; a local file still cannot be linked to at all.
-    wrapper.appendChild(media(doc, figure, url, '▶ Watch video: '))
+    wrapper.appendChild(media(doc, figure, url, youtube || type === 'movie' ? '▶ Watch video: ' : '🔗 '))
 
     const anchor = figure.parentElement
     const target = anchor?.tagName === 'A' ? anchor : figure
@@ -850,10 +864,14 @@ async function absorb(
   }
 
   return {
-    html: html.replace(PATTERN, (match, prefix: string, url: string) => {
+    // A book may hold no remote image: one that could not be fetched (CORS)
+    // becomes a link named by its alt text
+    html: html.replace(/<img\b[^>]*?\bsrc="(https?:\/\/[^"]+)"[^>]*>/g, (tag, url: string) => {
       const href = seen.get(url)
+      if (href) return tag.replace(`src="${url}"`, `src="${href}"`)
 
-      return href ? `${prefix}${href}"` : match
+      const alt = tag.match(/\balt="([^"]*)"/)?.[1]
+      return `<a href="${url}">${alt || extract.filename(url.replace(/&amp;/g, '&'))}</a>`
     }),
     packaged,
     failed,
@@ -917,7 +935,10 @@ function externalize(
 function repairSvg(bytes: Uint8Array): Uint8Array {
   const source = new TextDecoder().decode(bytes)
   // A formula in ASCII art carries its MathML along, see `extract.figures`.
-  const svg = mathSpaces(source.replace(/<!--[\s\S]*?-->/g, ''))
+  // A drawn chart (Chartist) binds the reserved xmlns namespace, as in `sanitize`.
+  const svg = mathSpaces(
+    source.replace(/<!--[\s\S]*?-->/g, '').replace(/\s+xmlns="http:\/\/www\.w3\.org\/2000\/xmlns\/"/g, ''),
+  )
 
   return svg === source ? bytes : new TextEncoder().encode(svg)
 }

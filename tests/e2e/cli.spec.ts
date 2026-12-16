@@ -98,14 +98,12 @@ const NETWORK_CASES: Case[] = [
     format: 'docx',
     output: 'docx.docx',
     timeout: CHROME_TIMEOUT,
-    bug: 'the Chartist chart is lost: html-to-docx rejects its SVG ("Invalid SVG") and leaves it as orphaned media',
   },
   {
     name: 'epub',
     format: 'epub',
     output: 'epub.epub',
     timeout: CHROME_TIMEOUT,
-    deepBug: 'epubcheck: the YouTube iframe stays remote and inside an <a>, the embed has a misplaced figcaption, the Chartist svg sits where no svg is allowed',
   },
   { name: 'pdf', format: 'pdf', output: 'pdf.pdf', timeout: CHROME_TIMEOUT },
   {
