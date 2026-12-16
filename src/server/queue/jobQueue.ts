@@ -60,6 +60,12 @@ const EXPORTS_DIR = path.join(tmpdir(), 'liaex-exports')
 const EXPORT_TTL_MS =
   (Number(process.env.EXPORT_TTL_MINUTES) || 60) * 60_000
 
+/**
+ * Jobs that may wait at once; a full queue turns new exports away (503)
+ * before their upload or clone. LIAEX_MAX_QUEUE overrides it.
+ */
+const MAX_QUEUE = Number(process.env.LIAEX_MAX_QUEUE) || 20
+
 /** How often expired exports are looked for. */
 const SWEEP_INTERVAL_MS = Math.min(10 * 60_000, EXPORT_TTL_MS)
 
@@ -151,6 +157,10 @@ export class JobQueue extends EventEmitter {
       jobId: job.id,
       queuePosition,
     }
+  }
+
+  isFull(): boolean {
+    return this.queue.length >= MAX_QUEUE
   }
 
   getJob(jobId: string): ExportJob | undefined {
@@ -498,15 +508,11 @@ export class JobQueue extends EventEmitter {
     })
   }
 
+  /** Counts only: a job id is all it takes to download someone's export. */
   getQueueStatus() {
     return {
-      currentJob: this.currentJob,
       queueLength: this.queue.length,
-      queue: this.queue.map((job) => ({
-        id: job.id,
-        status: job.status,
-        createdAt: job.createdAt,
-      })),
+      processing: this.currentJob !== null,
     }
   }
 }

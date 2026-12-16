@@ -16,6 +16,14 @@ import {
 } from '../utils/zipExtractor'
 import { parseGitUrl } from '../../gitUrl'
 
+/** All files of one upload together, as the form tells the user. */
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+
+/** An error the client caused, answered with `statusCode` instead of 500. */
+function clientError(statusCode: number, message: string): Error {
+  return Object.assign(new Error(message), { statusCode })
+}
+
 export const exportRouter: FastifyPluginAsync = async (fastify) => {
   /**
    * Clones `source.gitUrl` and records the main markdown file on `source`, for
@@ -160,6 +168,13 @@ export const exportRouter: FastifyPluginAsync = async (fastify) => {
     let uploadDir: string | undefined
     let queued = false
 
+    if (jobQueue.isFull()) {
+      return reply
+        .code(503)
+        .header('Retry-After', '60')
+        .send({ error: 'The export queue is full, please try again in a few minutes' })
+    }
+
     try {
       const data = await request.body
 
@@ -167,6 +182,7 @@ export const exportRouter: FastifyPluginAsync = async (fastify) => {
       if (request.isMultipart()) {
         const parts = request.parts()
         const files: any[] = []
+        let uploadBytes = 0
         const uploadId = randomUUID()
         uploadDir = join(tmpdir(), 'liaex-uploads', uploadId)
         await mkdir(uploadDir, { recursive: true })
@@ -176,6 +192,10 @@ export const exportRouter: FastifyPluginAsync = async (fastify) => {
             // Save file temporarily
             const filepath = join(uploadDir!, part.filename)
             const buffer = await part.toBuffer()
+            uploadBytes += buffer.length
+            if (uploadBytes > MAX_UPLOAD_BYTES) {
+              throw clientError(413, 'The upload is larger than 100 MB')
+            }
             await writeFile(filepath, new Uint8Array(buffer))
 
             files.push({
@@ -276,9 +296,11 @@ export const exportRouter: FastifyPluginAsync = async (fastify) => {
 
       return reply.send(result)
     } catch (error: any) {
-      fastify.log.error(error)
-      return reply.code(500).send({
-        error: 'Failed to create export job',
+      // Limits of @fastify/multipart and our own carry a 4xx status
+      const status = error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500
+      if (status === 500) fastify.log.error(error)
+      return reply.code(status).send({
+        error: status === 500 ? 'Failed to create export job' : error.message,
         message: error.message,
       })
     } finally {

@@ -312,6 +312,38 @@ test.describe('API', () => {
     expect((await request.get(`${baseURL}/api/job/nope`)).status()).toBe(404)
     expect((await request.get(`${baseURL}/api/download/nope`)).status()).toBe(404)
   })
+
+  test('the queue shows counts, never a job id', async ({ request }) => {
+    const queue = await (await request.get(`${baseURL}/api/queue`)).json()
+    expect(Object.keys(queue).sort()).toEqual(['processing', 'queueLength'])
+  })
+
+  test('an upload over 100 MB in all answers 413', async ({ request }) => {
+    const form = new FormData()
+    form.append('format', 'json')
+    for (const name of ['a.md', 'b.md']) {
+      form.append('file', new Blob([new Uint8Array(60 * 1024 * 1024)]), name)
+    }
+    const response = await request.post(`${baseURL}/api/export`, { multipart: form })
+    expect(response.status()).toBe(413)
+    expect((await request.get(`${baseURL}/api/queue`)).ok()).toBe(true)
+  })
+
+  test('a full queue turns new exports away with 503', async ({ request }) => {
+    const server = await launchServer({ LIAEX_MAX_QUEUE: '1' })
+    try {
+      const upload = courseUpload()
+      // the first one runs, the second waits and fills the queue
+      for (const _ of [1, 2]) {
+        expect((await submit(request, { format: 'pdf' }, upload, server.url)).status).toBe(200)
+      }
+      const { status, body } = await submit(request, { format: 'pdf' }, upload, server.url)
+      expect(status).toBe(503)
+      expect(body.error).toMatch(/queue is full/)
+    } finally {
+      stopServer(server)
+    }
+  })
 })
 
 test.describe('formats', () => {
@@ -394,8 +426,8 @@ test.describe('sources and options', () => {
     const job = await waitForJob(request, body.jobId, CHROME_TIMEOUT)
 
     expect(job.status, job.error).toBe('completed')
-    expect(main.log).toContain('blocked: file:///etc/hostname')
-    expect(main.log).toContain('blocked: http://169.254.169.254/latest/meta-data/')
+    expect(main!.log).toContain('blocked: file:///etc/hostname')
+    expect(main!.log).toContain('blocked: http://169.254.169.254/latest/meta-data/')
   })
 
   test('a path option from a request is dropped', async ({ request }) => {
@@ -404,7 +436,7 @@ test.describe('sources and options', () => {
     const job = await waitForJob(request, body.jobId, QUICK_TIMEOUT)
 
     expect(job.status, job.error).toBe('completed')
-    expect(main.log).not.toContain('--rdf-template /etc/hostname')
+    expect(main!.log).not.toContain('--rdf-template /etc/hostname')
   })
 
   test('the moodle4 preset exports SCORM 1.2 with its options', async ({ request }, testInfo) => {

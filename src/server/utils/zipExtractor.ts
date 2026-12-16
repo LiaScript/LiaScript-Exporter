@@ -1,25 +1,57 @@
-import fs, { createReadStream } from 'fs'
-import { readdir, stat, rm, realpath, unlink } from 'fs/promises'
-import { join, extname, sep } from 'path'
+import fs, { createWriteStream } from 'fs'
+import { readdir, stat, rm, realpath, unlink, mkdir } from 'fs/promises'
+import { join, extname, sep, resolve, dirname } from 'path'
+import { Transform } from 'stream'
+import { pipeline } from 'stream/promises'
 import unzipper from 'unzipper'
 import git from 'isomorphic-git'
 import http from 'isomorphic-git/http/node'
 
+/** What a course ZIP may unpack to: a zip bomb stops here, not at a full disk. */
+export const ZIP_LIMITS = { entries: 10_000, bytes: 500 * 1024 * 1024 }
+
+function tooLarge(message: string): Error {
+  return Object.assign(new Error(message), { statusCode: 413 })
+}
+
 /**
- * Extracts a ZIP file to a target directory
- * @param zipPath Path to the ZIP file
- * @param extractPath Path where to extract the ZIP contents
+ * Extracts a ZIP file to a target directory. Counts the bytes actually
+ * inflated, since the sizes in a ZIP's headers can lie, and skips entries
+ * that would land outside `extractPath`.
  */
 export async function extractZip(
   zipPath: string,
   extractPath: string,
+  limits = ZIP_LIMITS,
 ): Promise<void> {
-  await new Promise((resolve, reject) => {
-    createReadStream(zipPath)
-      .pipe(unzipper.Extract({ path: extractPath }))
-      .on('close', resolve)
-      .on('error', reject)
-  })
+  const directory = await unzipper.Open.file(zipPath)
+  if (directory.files.length > limits.entries) {
+    throw tooLarge(`The ZIP holds more than ${limits.entries} files`)
+  }
+
+  const root = resolve(extractPath)
+  let bytes = 0
+  const count = () =>
+    new Transform({
+      transform(chunk, _encoding, done) {
+        bytes += chunk.length
+        if (bytes > limits.bytes) {
+          done(tooLarge(`The ZIP unpacks to more than ${limits.bytes / 1024 / 1024} MB`))
+        } else done(null, chunk)
+      },
+    })
+
+  for (const entry of directory.files) {
+    const target = resolve(root, entry.path)
+    if (!target.startsWith(root + sep)) continue
+
+    if (entry.type === 'Directory') {
+      await mkdir(target, { recursive: true })
+      continue
+    }
+    await mkdir(dirname(target), { recursive: true })
+    await pipeline(entry.stream(), count(), createWriteStream(target))
+  }
   await removeSymlinks(extractPath)
 }
 

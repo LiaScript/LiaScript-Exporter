@@ -74,6 +74,9 @@ export async function startServer(
   await fastify.register(fastifyMultipart, {
     limits: {
       fileSize: 100 * 1024 * 1024, // 100MB
+      // a course folder with its images; more is an attack on the inodes
+      files: 1000,
+      fields: 200,
     },
   })
 
